@@ -23,9 +23,7 @@ small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; f
 .price small { text-align: right; }
 .chip { flex: none; padding: 3px 10px; border-radius: 99px; font-size: 12px; white-space: nowrap; background: rgba(154, 163, 178, .18); color: #d3d9e2; }
 .chip.good { background: rgba(45, 212, 191, .16); color: var(--teal); }
-.chip.bad { background: rgba(251, 146, 60, .16); color: var(--orange); }
 .chip.good::before { content: '✓ '; }
-.chip.bad::before { content: '✕ '; }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 11px; }
 .btn { flex: none; min-width: 90px; padding: 9px 14px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .14); color: #fff; font: inherit; cursor: pointer; }
 .btn:hover:not(:disabled) { background: rgba(255, 255, 255, .22); }

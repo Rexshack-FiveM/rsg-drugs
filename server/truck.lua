@@ -54,6 +54,12 @@ function D.atLab(src, lab)
     if D.truck(lab) then return D.atTruck(src, lab) end
     return D.atDoor(src, lab.place)
 end
+-- The truck stands still while somebody is in the back. The loop below lets go of it again, also when they were only in for a moment.
+function D.holdTruck(lab)
+    local t = trucks[lab.id]
+    FreezeEntityPosition(t.ent, true)
+    t.frozen = true
+end
 -- What keeps people from going in, or nil. Somebody at the wheel does not: the truck stands still as soon as somebody is in the back.
 function D.truckBusy(lab)
     local ent = D.truck(lab)
@@ -158,8 +164,7 @@ local function tick(id, t, now)
             if now - (t.warned or 0) > 5 then t.warned = now D.notify(driver, 'err_key', 'error') end
         end
     end
-    -- It stands still while somebody is in the back.
-    if people > 0 then FreezeEntityPosition(t.ent, true) t.frozen = true
+    if people > 0 then D.holdTruck(lab)
     elseif t.frozen then FreezeEntityPosition(t.ent, false) t.frozen = nil end
     if people > 0 or #D.team(lab) > 0 then t.idle = now
     elseif now - t.idle > T.IdleMinutes * 60 then return D.dropTruck(lab) end

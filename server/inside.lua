@@ -13,7 +13,7 @@ function D.enter(src, lab, officer)
     local err = D.truckBusy(lab)
     if err then return fail(err) end
     local truck = D.truck(lab)
-    if truck then FreezeEntityPosition(truck, true) end -- see server/truck.lua
+    if truck then D.holdTruck(lab) end
     core:Save(src) -- the place to come back to after a disconnect is this side of the door
     -- Behind the truck somebody comes out where they went in; it cannot drive off meanwhile.
     local d = Config.Labs[lab.place].door

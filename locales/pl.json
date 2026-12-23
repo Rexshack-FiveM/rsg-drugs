@@ -57,7 +57,7 @@
   "key_given": "Klucz przekazany.",
   "key_taken": "Klucz odebrany.",
   "waypoint": "Ustawiono punkt na mapie: %s.",
-  "usage": "Użycie: /%s <1 do %s | grow | supplies | heat>",
+  "usage": "Użycie: /%s <1 do %s | grow | supplies | heat | check>",
   "test_done": "Gotowe: %s.",
   "blip_tip": "Laboratorium do nalotu",
   "blip_sale": "Budynek na sprzedaż",

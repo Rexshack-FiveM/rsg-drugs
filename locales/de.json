@@ -57,7 +57,7 @@
   "key_given": "Du hast einen Schlüssel übergeben.",
   "key_taken": "Du hast den Schlüssel zurückgenommen.",
   "waypoint": "Wegpunkt gesetzt: %s.",
-  "usage": "Benutzung: /%s <1 bis %s | grow | supplies | heat>",
+  "usage": "Benutzung: /%s <1 bis %s | grow | supplies | heat | check>",
   "test_done": "Erledigt: %s.",
   "blip_tip": "Drogenlabor für eine Razzia",
   "blip_sale": "Gebäude zu verkaufen",

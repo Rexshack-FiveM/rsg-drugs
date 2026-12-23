@@ -57,7 +57,7 @@
   "key_given": "Je hebt een sleutel gegeven.",
   "key_taken": "Je hebt de sleutel teruggenomen.",
   "waypoint": "Routepunt ingesteld: %s.",
-  "usage": "Gebruik: /%s <1 tot %s | grow | supplies | heat>",
+  "usage": "Gebruik: /%s <1 tot %s | grow | supplies | heat | check>",
   "test_done": "Klaar: %s.",
   "blip_tip": "Drugslab om binnen te vallen",
   "blip_sale": "Gebouw te koop",

@@ -1,6 +1,6 @@
 -- The labs. The outside places and names come from the game's own script (appbikerbusiness.c). x, y, z of the ground at the door.
 Config.Labs = {
-    { kind = 'weed', name = 'Mount Chiliad Weed Farm', door = vector3(405.32, 6493.41, 26.71) },
+    { kind = 'weed', name = 'Mount Chiliad Weed Farm', door = vector3(405.22, 6493.18, 27.08) },
     { kind = 'weed', name = 'Downtown Vinewood Weed Farm', door = vector3(114.67, 164.47, 103.47) },
     { kind = 'weed', name = 'San Chianski Weed Farm', door = vector3(2878.76, 4459.61, 47.35) },
     { kind = 'weed', name = 'Elysian Island Weed Farm', door = vector3(140.29, -2477.95, 4.94) },

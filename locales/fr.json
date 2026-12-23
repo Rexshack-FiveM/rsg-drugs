@@ -57,7 +57,7 @@
   "key_given": "Tu as donné une clé.",
   "key_taken": "Tu as repris la clé.",
   "waypoint": "Itinéraire défini : %s.",
-  "usage": "Utilisation : /%s <1 à %s | grow | supplies | heat>",
+  "usage": "Utilisation : /%s <1 à %s | grow | supplies | heat | check>",
   "test_done": "Fait : %s.",
   "blip_tip": "Labo de drogue à perquisitionner",
   "blip_sale": "Bâtiment à vendre",

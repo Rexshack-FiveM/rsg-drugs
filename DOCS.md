@@ -59,7 +59,7 @@ All prices go through rsg-economy: buying and supplies as `shop`, upgrades as `s
 `weed_bag`, 5 g, stack of 50, the same as in rsg-streetdealer. It is added to `rsg_items` when it does not exist yet.
 
 ## Commands
-- `/druglab <1-4 | grow | supplies | heat>` (`Config.TestCommand`, permission `Config.Ace`), see README.md.
+- `/druglab <1-4 | grow | supplies | heat | check>` (`Config.TestCommand`, permission `Config.Ace`), see README.md.
 - `/canceldrugrun` (`Config.CancelCommand`): gives up a supply run.
 
 ## Exports
@@ -85,6 +85,9 @@ A kind needs an entry in `Config.Kinds` and `Config.Interiors`, places in `Confi
 - Check in game: the four doors, the way out, the laptop, the table, where the plants and the worker stand, the animations, and the places of the vans.
 - Push-to-talk works while the page is open.
 - Languages: en, de, el, es, fr, ja, nl, pl, pt-br, ro.
+
+## 1.0.2
+The medium and large plants hung in the air (1.0.0) or were under the floor (1.0.1), because the size the game reports for these models is wrong. They now stand on the floor. New: `/druglab check` prints where the plants are.
 
 ## Discord log
 Uses the shared webhook system of rsg-core, channel `drugs`. Set `set rsg_webhook_drugs "https://discord.com/api/webhooks/..."` (or the default `set rsg_webhook`) in server.cfg. Nothing is sent until a webhook is set.

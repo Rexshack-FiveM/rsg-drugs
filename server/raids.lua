@@ -148,7 +148,7 @@ end)
 
 function D.dropRaid(src) acting[src] = nil end
 
----------------------------------------------------------------- staff: /druglab [1-4 | grow | supplies | heat]
+---------------------------------------------------------------- staff: /druglab [1-4 | grow | supplies | heat | check]
 if Config.TestCommand then
     RegisterCommand(Config.TestCommand, function(src, args)
         if src == 0 then return print('Use this command in game.') end
@@ -160,6 +160,7 @@ if Config.TestCommand then
         end
         local at, cid, lab = D.inside[src], core:GetCitizenId(src), nil
         if at then lab = labs[at.lab] else for _, l in pairs(labs) do if l.cid == cid then lab = l break end end end
+        if what == 'check' then return TriggerClientEvent('rsg-drugs:client:check', src) end
         if what ~= 'grow' and what ~= 'supplies' and what ~= 'heat' then return D.notify(src, 'usage', 'info', Config.TestCommand, #Config.Labs) end
         if not lab then return D.notify(src, 'err_no_lab', 'error') end
         if what == 'grow' then D.crops[lab.kind].skip(lab) D.crops[lab.kind].settle(lab, os.time())

@@ -39,8 +39,9 @@ Staff command, permission `rsg.admin`:
 | `/druglab supplies` | Fills the lab with supplies |
 | `/druglab grow` | Everything that is growing or drying is done with its stage |
 | `/druglab heat` | Tips off the police, also when none are on duty |
+| `/druglab check` | Prints what the game says about the plants to F8, for finding faults |
 
-The last three work on the lab you are in, or else on your own.
+The middle three work on the lab you are in, or else on your own.
 
 `/canceldrugrun` gives up a supply run.
 

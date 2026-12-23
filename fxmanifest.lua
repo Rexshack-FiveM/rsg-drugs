@@ -2,7 +2,7 @@ fx_version 'cerulean'
 game 'gta5'
 name 'rsg-drugs'
 author 'RexShack'
-version '1.0.0'
+version '1.0.2'
 repository 'https://github.com/Rexshack-FiveM/rsg-drugs'
 description 'RSG drug production for FiveM for GTA V Enhanced: buy a weed farm, get supplies, grow, dry and bag the crop by hand, upgrade it and stay ahead of the police'
 shared_scripts { '@rsg-core/shared/locale.lua', '@rsg-core/shared/callback.lua', 'shared/config.lua', 'shared/locations.lua' }

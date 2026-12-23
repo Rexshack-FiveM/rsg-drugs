@@ -57,7 +57,7 @@
   "key_given": "You handed over a key.",
   "key_taken": "You took the key back.",
   "waypoint": "Waypoint set: %s.",
-  "usage": "Usage: /%s <1 to %s | grow | supplies | heat>",
+  "usage": "Usage: /%s <1 to %s | grow | supplies | heat | check>",
   "test_done": "Done: %s.",
   "blip_tip": "Drug lab to raid",
   "blip_sale": "Building for sale",

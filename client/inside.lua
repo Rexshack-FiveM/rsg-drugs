@@ -85,10 +85,10 @@ local function drawBed(s, i, stage)
     if C.scene ~= s then return end -- left, or a newer picture is being drawn
     clearBed(i)
     if model then
-        local low = GetModelDimensions(model) -- some of these models have their origin at the top
+        -- The origin of these models is the bottom of the pot. Their size (GetModelDimensions) says otherwise and cannot be used.
         for n = 0, 3 do
             local x, y = room.beds[i].x + (n % 2 == 0 and -1 or 1) * room.spread, room.beds[i].y + (n < 2 and -1 or 1) * room.spread
-            local obj = CreateObjectNoOffset(model, x, y, room.beds[i].z - low.z, false, false, false)
+            local obj = CreateObjectNoOffset(model, x, y, room.beds[i].z, false, false, false)
             if obj ~= 0 then
                 SetEntityHeading(obj, (i * 67 + n * 93) % 360 + 0.0)
                 FreezeEntityPosition(obj, true)
@@ -325,6 +325,22 @@ end)
 RegisterNetEvent('rsg-drugs:client:gone', function() -- somewhere else already
     C.closePage()
     reset()
+end)
+
+-- Staff: /druglab check. What the game says about the plants, in the F8 console.
+RegisterNetEvent('rsg-drugs:client:check', function()
+    if not built then return end
+    print(('[rsg-drugs] player: interior %s room %s'):format(GetInteriorFromEntity(PlayerPedId()), GetRoomKeyFromEntity(PlayerPedId())))
+    for i in ipairs(roomOf(built).beds) do
+        local bed = objects[i] or { stage = 'not drawn', list = {} }
+        print(('[rsg-drugs] bed %d: stage %s, %d plants'):format(i, bed.stage, #bed.list))
+        local o = bed.list[1]
+        if o and DoesEntityExist(o) then
+            local at, low, high = GetEntityCoords(o), GetModelDimensions(GetEntityModel(o))
+            print(('  at %.2f %.2f %.2f, model from %.2f to %.2f, interior %s room %s, on screen %s'):format(at.x, at.y, at.z, low.z, high.z,
+                GetInteriorFromEntity(o), GetRoomKeyFromEntity(o), tostring(IsEntityOnScreen(o))))
+        end
+    end
 end)
 
 exports('IsInLab', function() return C.scene ~= nil end)

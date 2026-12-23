@@ -57,7 +57,7 @@
   "key_given": "鍵を渡しました。",
   "key_taken": "鍵を取り戻しました。",
   "waypoint": "目的地を設定しました：%s。",
-  "usage": "使い方：/%s <1～%s | grow | supplies | heat>",
+  "usage": "使い方：/%s <1～%s | grow | supplies | heat | check>",
   "test_done": "完了：%s。",
   "blip_tip": "強制捜査の対象ラボ",
   "blip_sale": "売り出し中の建物",

@@ -57,7 +57,7 @@
   "key_given": "Ai dat o cheie.",
   "key_taken": "Ai luat cheia înapoi.",
   "waypoint": "Destinație marcată: %s.",
-  "usage": "Utilizare: /%s <1 până la %s | grow | supplies | heat>",
+  "usage": "Utilizare: /%s <1 până la %s | grow | supplies | heat | check>",
   "test_done": "Gata: %s.",
   "blip_tip": "Laborator de droguri pentru descindere",
   "blip_sale": "Clădire de vânzare",

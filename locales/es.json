@@ -57,7 +57,7 @@
   "key_given": "Has entregado una llave.",
   "key_taken": "Has recuperado la llave.",
   "waypoint": "Destino marcado: %s.",
-  "usage": "Uso: /%s <1 a %s | grow | supplies | heat>",
+  "usage": "Uso: /%s <1 a %s | grow | supplies | heat | check>",
   "test_done": "Hecho: %s.",
   "blip_tip": "Laboratorio de drogas para redada",
   "blip_sale": "Edificio en venta",

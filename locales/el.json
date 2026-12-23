@@ -57,7 +57,7 @@
   "key_given": "Έδωσες ένα κλειδί.",
   "key_taken": "Πήρες πίσω το κλειδί.",
   "waypoint": "Ορίστηκε σημείο διαδρομής: %s.",
-  "usage": "Χρήση: /%s <1 έως %s | grow | supplies | heat>",
+  "usage": "Χρήση: /%s <1 έως %s | grow | supplies | heat | check>",
   "test_done": "Έγινε: %s.",
   "blip_tip": "Εργαστήριο ναρκωτικών για έφοδο",
   "blip_sale": "Κτίριο προς πώληση",

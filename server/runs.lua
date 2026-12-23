@@ -1,11 +1,11 @@
--- Fetching supplies: a van stands somewhere, one of the team drives it to the door of the lab. The server makes the van, checks where
+-- Fetching supplies: a van stands somewhere, one of the team drives it to the door of the lab, or to the acid truck. The server makes the van, checks where
 -- it is and what shape it is in, and adds the supplies. One run at a time for each lab and each player.
 local core, fail, labs, R = D.core, D.fail, D.labs, Config.Run
 local runs, last, nextId = {}, {}, 0 -- [lab id] = run, [lab id] = time of the last run
 
 local function flat(a, b) return #(vector2(a.x, a.y) - vector2(b.x, b.y)) end
 local function remove(ent) if ent and DoesEntityExist(ent) then DeleteEntity(ent) end end
-local function send(r) TriggerClientEvent('rsg-drugs:client:run', r.src, { id = r.id, place = r.place, pickup = r.pickup, stage = r.stage, net = r.net }) end
+local function send(r) TriggerClientEvent('rsg-drugs:client:run', r.src, { id = r.id, dest = { x = r.dest.x, y = r.dest.y, z = r.dest.z }, pickup = r.pickup, stage = r.stage, net = r.net }) end
 local function runOf(src) for id, r in pairs(runs) do if r.src == src then return r, labs[id] end end end
 
 function D.runInfo(lab)
@@ -38,18 +38,18 @@ D.on('run', function(src, id)
     if not D.access(cid, lab) then return fail('err_key') end
     if D.blocked(src) then return fail('err_job') end
     local at = D.inside[src]
-    if not (at and at.lab == lab.id or D.atDoor(src, lab.place)) then return fail('err_far') end
+    if not (at and at.lab == lab.id or D.atLab(src, lab)) then return fail('err_far') end
     if runs[id] or runOf(src) then return fail('err_run_busy') end
     if lab.supplies >= Config.Kinds[lab.kind].supplies then return fail('err_full') end
     if last[id] and os.time() - last[id] < R.Cooldown then return fail('err_run_wait') end
-    local door, options, best, gap = Config.Labs[lab.place].door, {}, 1, 1e9
+    local dest, options, best, gap = D.labPos(lab), {}, 1, 1e9
     for i, p in ipairs(Config.Pickups) do
-        local d = flat(p, door)
+        local d = flat(p, dest)
         if d >= R.Distance[1] and d <= R.Distance[2] then options[#options + 1] = i end
         if d >= R.Distance[1] and d < gap then best, gap = i, d end
     end
     nextId = nextId + 1
-    runs[id] = { src = src, name = D.nameOf(src), id = nextId, place = lab.place, pickup = options[1] and options[math.random(#options)] or best, stage = 'go', at = os.time() }
+    runs[id] = { src = src, name = D.nameOf(src), id = nextId, dest = dest, pickup = options[1] and options[math.random(#options)] or best, stage = 'go', at = os.time() }
     send(runs[id])
     return { ok = true, msg = 'run_started' }
 end)
@@ -61,31 +61,12 @@ D.on('runCancel', function(src)
     return { ok = true }
 end)
 
--- Parked traffic is moved off the spot. False when a player's or a script's vehicle stands there.
-local function clearSpot(at)
-    local parked = {}
-    for _, v in ipairs(GetAllVehicles()) do
-        if #(GetEntityCoords(v) - vector3(at.x, at.y, at.z)) < 5.0 then
-            local kind = GetEntityPopulationType(v) -- 2 to 5: made by the game itself
-            if kind < 2 or kind > 5 or GetPedInVehicleSeat(v, -1) ~= 0 then return false end
-            parked[#parked + 1] = v
-        end
-    end
-    for _, v in ipairs(parked) do DeleteEntity(v) end
-    return true
-end
-
 local function makeVan(id, r)
     local at = Config.Pickups[r.pickup]
-    if not clearSpot(at) then r.making = nil return end -- tried again a second later
-    local van = CreateVehicleServerSetter(joaat(R.Van), 'automobile', at.x, at.y, at.z + 0.8, at.w)
-    local tries = 0
-    while (not van or van == 0 or not DoesEntityExist(van)) and tries < 40 do Wait(50) tries = tries + 1 end
-    if not van or van == 0 or not DoesEntityExist(van) then r.making = nil return end
+    if not D.clearSpot(at, 5.0) then r.making = nil return end -- tried again a second later
+    local van = D.makeVehicle(R.Van, at, R.Plate, R.Fuel)
+    if not van then r.making = nil return end
     if runs[id] ~= r then return remove(van) end -- ended meanwhile
-    SetVehicleNumberPlateText(van, ('%s%04d'):format(R.Plate:sub(1, 4), math.random(0, 9999)))
-    SetVehicleDoorsLocked(van, 1)
-    if GetResourceState('rsg-fuel') == 'started' then exports['rsg-fuel']:SetFuel(van, R.Fuel) else Entity(van).state:set('fuel', R.Fuel, true) end
     r.van, r.net = van, NetworkGetNetworkIdFromEntity(van)
     send(r)
 end
@@ -103,9 +84,9 @@ D.on('deliver', function(src, id)
     local cid, err = D.who(src)
     if not cid then return fail(err) end
     if not D.access(cid, lab) or GetPedInVehicleSeat(r.van, -1) ~= GetPlayerPed(src) then return fail('err_generic') end
-    local door = Config.Labs[lab.place].door
-    if #(GetEntityCoords(r.van) - door) > R.DropRadius + 5.0 then return fail('err_far') end
-    local dist, took = flat(r.from, door), os.time() - r.drivenAt
+    local dest = D.labPos(lab)
+    if #(GetEntityCoords(r.van) - dest) > R.DropRadius + 5.0 then return fail('err_far') end
+    local dist, took = flat(r.from, dest), os.time() - r.drivenAt
     if took + 1 < dist / R.MaxSpeed then
         if GetResourceState('rsg-anticheat') == 'started' then exports['rsg-anticheat']:Flag(src, 'drugs_run', ('supply run %dm in %ds'):format(math.floor(dist), took), 4) end
         return fail('err_generic')
@@ -135,6 +116,8 @@ local function tick(id, r, now)
         return
     end
     if not DoesEntityExist(r.van) then return D.endRun(lab, 'run_lost') end
+    local dest = D.labPos(lab)
+    if flat(dest, r.dest) > 8.0 then r.dest = dest send(r) end -- the acid truck was moved
     if r.stage == 'go' then
         if GetPedInVehicleSeat(r.van, -1) == ped then
             r.stage, r.drivenAt, r.from = 'drive', now, GetEntityCoords(r.van)

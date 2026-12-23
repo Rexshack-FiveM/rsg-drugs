@@ -1,4 +1,4 @@
--- The supply run: the route to the van, the van, and the way back to the door of the lab.
+-- The supply run: the route to the van, the van, and the way back to the door of the lab (or to the acid truck).
 local R = Config.Run
 local run, blip, blipKey
 
@@ -47,9 +47,9 @@ end
 
 local function loop(id)
     local settled, tries, nextSlow, nextTry, shown = false, 0, 0, 0, nil
-    local door = Config.Labs[run.place].door
     while run and run.id == id do
         local wait, now, at = 250, GetGameTimer(), Config.Pickups[run.pickup]
+        local dest = vector3(run.dest.x, run.dest.y, run.dest.z)
         local van, ped = entity(run.net), PlayerPedId()
         local driver = van and GetPedInVehicleSeat(van, -1) == ped
         if now >= nextSlow then
@@ -57,7 +57,7 @@ local function loop(id)
             if van and not settled then settled = settle(van) end
             local key, percent
             if driver then
-                route('door', door, 'blip_drop')
+                route(('dest%d,%d'):format(dest.x // 1, dest.y // 1), dest, 'blip_drop')
                 key, percent = 'run_back', loadPercent(van)
             elseif run.stage == 'drive' and van then
                 local p = GetEntityCoords(van)
@@ -81,7 +81,7 @@ local function loop(id)
             wait = 0
             local p = GetEntityCoords(van)
             DrawMarker(2, p.x, p.y, p.z + 2.4, 0.0, 0.0, 0.0, 180.0, 0.0, 0.0, 0.7, 0.7, 0.6, 45, 212, 191, 190, true, false, 2, false, nil, nil, false)
-        elseif driver and #(GetEntityCoords(van) - door) < R.DropRadius then
+        elseif driver and #(GetEntityCoords(van) - dest) < R.DropRadius then
             wait = 0
             if GetEntitySpeed(van) > 1.0 then C.help('help_drop')
             elseif now >= nextTry and run.stage == 'drive' then

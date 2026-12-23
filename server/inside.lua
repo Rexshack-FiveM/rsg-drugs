@@ -7,26 +7,33 @@ function D.grace(src) if GetResourceState('rsg-anticheat') == 'started' then exp
 
 local function restore(src, at) if GetPlayerRoutingBucket(src) == BUCKET + at.lab then SetPlayerRoutingBucket(src, 0) end end
 
+-- The caller has checked that the player stands at the way in.
 function D.enter(src, lab, officer)
     if inside[src] or GetPlayerRoutingBucket(src) ~= 0 then return fail('err_generic') end
-    core:Save(src) -- the place to come back to after a disconnect is the door
-    inside[src] = { lab = lab.id, at = GetGameTimer(), officer = officer or false }
+    local err = D.truckBusy(lab)
+    if err then return fail(err) end
+    local truck = D.truck(lab)
+    if truck then FreezeEntityPosition(truck, true) end -- see server/truck.lua
+    core:Save(src) -- the place to come back to after a disconnect is this side of the door
+    -- Behind the truck somebody comes out where they went in; it cannot drive off meanwhile.
+    local d = Config.Labs[lab.place].door
+    local out = truck and D.posOf(src) or vector3(d.x, d.y, d.z + 1.0)
+    inside[src] = { lab = lab.id, at = GetGameTimer(), officer = officer or false, out = { x = out.x, y = out.y, z = out.z } }
     D.grace(src)
     SetRoutingBucketPopulationEnabled(BUCKET + lab.id, false)
     SetPlayerRoutingBucket(src, BUCKET + lab.id)
-    TriggerClientEvent('rsg-drugs:client:enter', src, D.scene(lab), officer or false)
+    TriggerClientEvent('rsg-drugs:client:enter', src, D.scene(lab), officer or false, inside[src].out)
     return { ok = true, close = true }
 end
 
--- Puts somebody on the doorstep.
+-- Puts somebody outside.
 function D.leave(src)
     local at = inside[src]
     if not at then return false end
-    local lab = labs[at.lab]
     inside[src], jobs[src] = nil, nil
     D.grace(src)
     restore(src, at)
-    TriggerClientEvent('rsg-drugs:client:leave', src, lab and lab.place or at.place)
+    TriggerClientEvent('rsg-drugs:client:leave', src, at.out)
     return true
 end
 
@@ -65,7 +72,7 @@ D.on('enter', function(src, id)
     local lab = labs[id]
     if not lab or not D.access(cid, lab) then return fail('err_key') end
     if D.blocked(src) then return fail('err_job') end
-    if not D.atDoor(src, lab.place) then return fail('err_far') end
+    if not D.atLab(src, lab) then return fail(D.truck(lab) and D.atDoor(src, lab.place) and 'err_truck_out' or 'err_far') end
     return D.enter(src, lab)
 end)
 

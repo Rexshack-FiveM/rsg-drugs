@@ -1,5 +1,5 @@
 -- The page at the door and at the laptop, and the small panel for work and supply runs. The page only asks; the server decides.
-local isOpen, opening, place = false, false, nil
+local isOpen, opening, place, truck = false, false, nil, nil
 local GENERIC = { ok = false, err = 'err_generic' }
 
 function C.closePage()
@@ -10,14 +10,14 @@ function C.closePage()
     SendNUIMessage({ action = 'close' })
 end
 
--- at: number of the place at whose door the player stands, or nil for the laptop.
-function C.openPage(at)
+-- at: number of the place at whose door the player stands, or nil for the laptop. behind: the lab whose acid truck they stand behind.
+function C.openPage(at, behind)
     if isOpen or opening or C.moving or C.busy or IsPauseMenuActive() or IsNuiFocused() or C.dead() then return end
     opening = true
-    local data = C.request('page', at)
+    local data = C.request('page', at or false, behind or false)
     opening = false
     if not data or isOpen or IsNuiFocused() then return end
-    isOpen, place = true, at
+    isOpen, place, truck = true, at, behind
     SetNuiFocus(true, true)
     SetNuiFocusKeepInput(true)
     SendNUIMessage({ action = 'open', labels = LocaleTable(), data = data })
@@ -35,9 +35,10 @@ end
 function C.hud(id, data) SendNUIMessage({ action = 'hud', id = id, data = data }) end
 
 RegisterNUICallback('close', function(_, cb) C.closePage() cb({ ok = true }) end)
-RegisterNUICallback('page', function(_, cb) cb(isOpen and Callback.await('page', place) or GENERIC) end)
+RegisterNUICallback('page', function(_, cb) cb(isOpen and Callback.await('page', place or false, truck or false) or GENERIC) end)
 
 local ASKS = { enter = { 'id' }, sell = { 'id', 'price' }, upgrade = { 'id', 'name', 'price' }, order = { 'id', 'n', 'price' }, run = { 'id' }, nearby = {},
+    truckOut = { 'id' }, truckIn = { 'id' },
     giveKey = { 'id', 'target' }, takeKey = { 'id', 'cid' } }
 for name, fields in pairs(ASKS) do
     RegisterNUICallback(name, function(data, cb)
@@ -56,10 +57,10 @@ RegisterNUICallback('buy', function(data, cb)
 end)
 RegisterNUICallback('raid', function(_, cb)
     cb({ ok = true })
-    if not isOpen or not place then return end
-    local at = place
+    if not isOpen or not (place or truck) then return end
+    local at, behind = place, truck
     C.closePage()
-    CreateThread(function() C.breach(at) end)
+    CreateThread(function() C.breach(at, behind) end)
 end)
 
 AddEventHandler('onResourceStop', function(res)

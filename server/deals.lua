@@ -19,7 +19,7 @@ local function card(lab, role)
     local out = { id = lab.id, name = Config.Labs[lab.place].name, owner = lab.name, role = role, kind = lab.kind, supplies = lab.supplies, room = kindOf(lab).supplies,
         heat = math.floor(D.heat(lab) + 0.5), crop = D.crops[lab.kind].view(lab), raid = D.warrantLeft(lab) ~= nil }
     if lab.order_qty > 0 then out.order = { n = lab.order_qty, minutes = math.max(1, math.ceil((lab.order_at - os.time()) / 60)) } end
-    out.run = D.runInfo(lab)
+    out.run, out.truck = D.runInfo(lab), D.truckInfo(lab)
     out.upgrades = {}
     for i, name in ipairs(UPGRADES) do out.upgrades[i] = { name = name, have = lab[name] > 0, price = upgradePrice(lab, name) } end
     local n = room(lab)
@@ -40,9 +40,18 @@ local function whereIs(src, place)
     if D.int(place, 1, #Config.Labs) and D.atDoor(src, place) then return place end
 end
 
-local function page(src, place)
+-- truck: number of the lab whose truck the player stands behind, or nil.
+local function page(src, place, truck)
     local cid, err = D.who(src)
     if not cid then return fail(err) end
+    local behind = not D.inside[src] and D.int(truck, 1, 1 << 40) and labs[truck]
+    if behind then
+        if not D.atTruck(src, behind) then return fail('err_far') end
+        local left, w = D.warrantLeft(behind)
+        local role = D.access(cid, behind)
+        return { ok = true, place = behind.place, truck = truck, name = Config.Labs[behind.place].name, labs = { role and card(behind, role) or nil }, maxKeys = Config.MaxKeys,
+            sellBack = math.floor(Config.SellBack * 100 + 0.5), raid = left ~= nil and (D.officer(src) or D.helper(src) and w.open == true) }
+    end
     local where, lab = whereIs(src, place)
     if not where then return fail('err_far') end
     local out = { ok = true, place = where, name = Config.Labs[where].name, inside = lab ~= nil, labs = {}, maxKeys = Config.MaxKeys, sellBack = math.floor(Config.SellBack * 100 + 0.5) }
@@ -67,7 +76,7 @@ local function page(src, place)
 end
 D.on('page', page)
 
--- The lab a request is about: at its laptop or its door. need: 'owner' or nil (a key is enough).
+-- The lab a request is about: at its laptop, its door or its truck. need: 'owner' or nil (a key is enough).
 local function mine(src, id, need)
     local cid, err = D.who(src)
     if not cid then return nil, err end
@@ -75,10 +84,13 @@ local function mine(src, id, need)
     local role = D.access(cid, lab)
     if not role or (need == 'owner' and role ~= 'owner') then return nil, 'err_key' end
     if D.blocked(src) then return nil, 'err_job' end
-    local where, at = whereIs(src, lab.place)
-    if where ~= lab.place or (at and at ~= lab) then return nil, 'err_far' end
+    if D.inside[src] or not D.atTruck(src, lab) then
+        local where, at = whereIs(src, lab.place)
+        if where ~= lab.place or (at and at ~= lab) then return nil, 'err_far' end
+    end
     return lab, nil, cid
 end
+D.mine = mine
 
 local function pay(src, amount, reason, tax)
     if (core:GetMoney(src, 'bank') or 0) < amount or not core:RemoveMoney(src, 'bank', amount, reason) then return false end
@@ -118,6 +130,7 @@ function D.remove(lab)
     D.endRun(lab)
     D.endWarrant(lab)
     for _, src in ipairs(D.people(lab)) do D.leave(src) end
+    D.dropTruck(lab)
     labs[lab.id] = nil
     MySQL.update('DELETE FROM rsg_drugs_keys WHERE lab = ?', { lab.id })
     MySQL.update('DELETE FROM rsg_drugs_labs WHERE id = ?', { lab.id })

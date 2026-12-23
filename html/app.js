@@ -18,7 +18,7 @@ function h(tag, props, ...kids) {
 }
 
 const NS = 'http://www.w3.org/2000/svg'
-const PATHS = { leaf: 'M12 21v-9M12 14c-5 0-8-3-8-8 5 0 8 3 8 8zM12 12c0-4 3-7 8-7 0 5-3 8-8 8', close: 'M6 6l12 12M18 6L6 18' }
+const PATHS = { leaf: 'M12 21v-9M12 14c-5 0-8-3-8-8 5 0 8 3 8 8zM12 12c0-4 3-7 8-7 0 5-3 8-8 8', flask: 'M9 3h6M10 3v6L5 19a1.4 1.4 0 0 0 1.3 2h11.4A1.4 1.4 0 0 0 19 19l-5-10V3M8 14h8', close: 'M6 6l12 12M18 6L6 18' }
 function icon(name) {
   const svg = document.createElementNS(NS, 'svg')
   svg.setAttribute('viewBox', '0 0 24 24')
@@ -48,6 +48,9 @@ function toast(text, good) {
   app.append(el)
   setTimeout(() => el.remove(), 4500)
 }
+
+// The words for a kind of lab: weed has its own, the others share the ones ending in _lab.
+const own = (key, kind) => (kind === 'weed' ? key : key + '_lab')
 
 // One request at a time; afterwards the page is read again.
 async function act(name, data) {
@@ -82,8 +85,8 @@ function bar(label, value, share, hot) {
 function saleCard(d) {
   const s = d.sale
   return h('div', { class: 'card' },
-    h('div', { class: 'top' }, h('div', { class: 'name' }, d.name, h('small', {}, t('ui_sale_help', s.supplies, money(s.unit)))), h('div', { class: 'price' }, money(s.price))),
-    h('ol', { class: 'steps' }, [1, 2, 3, 4].map((n) => h('li', {}, t('ui_step' + n)))),
+    h('div', { class: 'top' }, h('div', { class: 'name' }, d.name, h('small', {}, t(s.kind === 'weed' ? 'ui_sale_help' : 'ui_sale_help_' + s.kind, s.supplies, money(s.unit)))), h('div', { class: 'price' }, money(s.price))),
+    h('ol', { class: 'steps' }, ['ui_step1', own('ui_step2', s.kind), own('ui_step3', s.kind), 'ui_step4'].map((key) => h('li', {}, t(key)))),
     h('div', { class: 'acts' }, sure('buy', 'go', t('ui_buy'), t('ui_buy_sure', money(s.price)), () => act('buy', { price: s.price }))))
 }
 
@@ -105,23 +108,30 @@ function keysBox(m, d) {
       : keys.length < d.maxKeys ? h('div', { class: 'acts' }, button('', t('ui_give_key'), () => findPeople(m.id))) : null)
 }
 
+function truckCard(m, d) {
+  const out = m.truck.out
+  return h('div', { class: 'card' }, h('div', { class: 'top' }, h('div', { class: 'name' }, t('ui_truck'), h('small', {}, m.truck.wait ? t('err_truck_wait', m.truck.wait) : t(out && !d.truck ? 'ui_truck_is_out' : 'ui_truck_help'))),
+    m.truck.wait ? null : button('', t(out ? 'ui_truck_in' : 'ui_truck_out'), () => act(out ? 'truckIn' : 'truckOut', { id: m.id }))))
+}
+
 function labCard(m, d) {
   const beds = list(m.crop.beds)
   const growing = beds.filter((b) => b.stage > 0).length
   const waiting = beds.filter((b) => b.stage > 0 && b.left <= 0).length
-  const own = m.role === 'owner'
+  const mine = m.role === 'owner'
   return [
     h('div', { class: 'card' },
-      h('div', { class: 'top' }, h('div', { class: 'name' }, m.name, h('small', {}, own ? t('ui_yours') : t('ui_owner', m.owner))),
-        d.inside ? null : button('go', t('ui_enter'), () => act('enter', { id: m.id }))),
+      h('div', { class: 'top' }, h('div', { class: 'name' }, m.name, h('small', {}, mine ? t('ui_yours') : t('ui_owner', m.owner))),
+        d.inside || (m.truck?.out && !d.truck) ? null : button('go', t('ui_enter'), () => act('enter', { id: m.id }))),
       m.raid ? h('div', { class: 'notice' }, t('ui_warrant')) : null,
       h('div', { class: 'bars' },
         bar(t('ui_supplies'), `${m.supplies} / ${m.room}`, m.supplies / m.room * 100),
         bar(t('ui_heat'), `${m.heat} / 100`, m.heat, m.heat >= 70),
-        bar(t('ui_beds'), `${growing} / ${beds.length}`, growing / Math.max(1, beds.length) * 100),
-        h('div', {}, h('div', { class: 'fact' }, h('span', {}, t('ui_waiting')), h('b', {}, String(waiting))),
-          h('div', { class: 'fact' }, h('span', {}, t('ui_drying')), h('b', {}, String(m.crop.drying))),
+        bar(t(own('ui_beds', m.kind)), `${growing} / ${beds.length}`, growing / Math.max(1, beds.length) * 100),
+        h('div', {}, h('div', { class: 'fact' }, h('span', {}, t(own('ui_waiting', m.kind))), h('b', {}, String(waiting))),
+          h('div', { class: 'fact' }, h('span', {}, t(own('ui_drying', m.kind))), h('b', {}, String(m.crop.drying))),
           h('div', { class: 'fact' }, h('span', {}, t('ui_dry')), h('b', {}, String(m.crop.dry)))))),
+    m.truck && !d.inside ? truckCard(m, d) : null,
     h('h2', {}, t('ui_get_supplies')),
     h('div', { class: 'card' },
       h('div', { class: 'top' }, h('div', { class: 'name' }, t('ui_order'), h('small', {}, m.order ? t('ui_on_the_way', m.order.n, m.order.minutes) : m.buy ? t('ui_order_help', m.buy.n, m.buy.minutes) : t('ui_full'))),
@@ -131,9 +141,9 @@ function labCard(m, d) {
         m.run ? null : button('', t('ui_run_go'), () => act('run', { id: m.id }), m.supplies >= m.room))),
     h('h2', {}, t('ui_upgrades')),
     list(m.upgrades).map((u) => h('div', { class: 'card' },
-      h('div', { class: 'top' }, h('div', { class: 'name' }, t('up_' + u.name), h('small', {}, t('up_' + u.name + '_help'))),
-        u.have ? h('span', { class: 'chip good' }, t('ui_have')) : own ? sure('up' + u.name + m.id, '', money(u.price), t('ui_buy_sure', money(u.price)), () => act('upgrade', { id: m.id, name: u.name, price: u.price })) : h('span', { class: 'chip' }, money(u.price))))),
-    own ? [h('h2', {}, t('ui_partners')), h('div', { class: 'card' }, h('small', {}, t('ui_partners_help')), keysBox(m, d)),
+      h('div', { class: 'top' }, h('div', { class: 'name' }, t('up_' + u.name), h('small', {}, t(u.name === 'security' ? 'up_security_help' : own('up_' + u.name + '_help', m.kind)))),
+        u.have ? h('span', { class: 'chip good' }, t('ui_have')) : mine ? sure('up' + u.name + m.id, '', money(u.price), t('ui_buy_sure', money(u.price)), () => act('upgrade', { id: m.id, name: u.name, price: u.price })) : h('span', { class: 'chip' }, money(u.price))))),
+    mine ? [h('h2', {}, t('ui_partners')), h('div', { class: 'card' }, h('small', {}, t('ui_partners_help')), keysBox(m, d)),
       h('h2', {}, t('ui_leave_business')), h('div', { class: 'card' }, h('div', { class: 'top' }, h('div', { class: 'name' }, t('ui_sell'), h('small', {}, t('ui_sell_help', d.sellBack))),
         sure('sell' + m.id, '', money(m.sell), t('ui_sell_sure'), () => act('sell', { id: m.id, price: m.sell }), m.raid)))] : null,
   ]
@@ -143,11 +153,12 @@ function draw() {
   const d = S.data
   if (!d) return
   const close = t('ui_close')
+  const kind = d.sale?.kind || list(d.labs)[0]?.kind || 'weed'
   const scroll = app.querySelector('.view')?.scrollTop || 0
   const cards = [d.raid ? raidCard(d) : null, list(d.labs).map((m) => labCard(m, d)), d.sale ? saleCard(d) : null]
   const nothing = !d.raid && !list(d.labs).length && !d.sale
   app.replaceChildren(
-    h('div', { class: 'head' }, h('div', { class: 'logo' }, icon('leaf')), h('h1', {}, d.name), h('button', { class: 'x', title: close, 'aria-label': close, onclick: () => post('close') }, icon('close'))),
+    h('div', { class: 'head' }, h('div', { class: 'logo' }, icon(kind === 'weed' ? 'leaf' : 'flask')), h('h1', {}, d.name), h('button', { class: 'x', title: close, 'aria-label': close, onclick: () => post('close') }, icon('close'))),
     h('div', { class: 'view' }, nothing ? h('p', { class: 'help' }, t('ui_nothing')) : cards))
   app.querySelector('.view').scrollTop = scroll
 }

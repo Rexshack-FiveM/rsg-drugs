@@ -30,14 +30,14 @@ function D.warrantLeft(lab)
     if left > 0 then return left, w end
     warrants[lab.id] = nil
 end
--- The lab at a place the police can go into now: one with an open door first. onlyOpen: only such a lab.
+-- The lab behind a door the police can go into now (an acid truck that is out is not): one with an open door first. onlyOpen: only such a lab.
 local function find(place, onlyOpen)
     local best, bestLeft
     for id in pairs(warrants) do
         local lab = labs[id]
         local left, w = nil, nil
         if lab then left, w = D.warrantLeft(lab) else warrants[id] = nil end
-        if left and lab.place == place then
+        if left and lab.place == place and not D.truck(lab) then
             if w.open then return lab, w end
             if not onlyOpen and (not best or left < bestLeft) then best, bestLeft = lab, left end
         end
@@ -47,13 +47,15 @@ end
 function D.warrantAt(place) return find(place) end
 function D.openAt(place) return find(place, true) end
 
-local function mark(place, seconds, to)
-    for _, src in ipairs(to or officers()) do TriggerClientEvent('rsg-drugs:client:tip', src, place, seconds) end
+-- The mark on the map. A truck has its own, at the place where it was when the tip came in.
+local function mark(lab, seconds, to)
+    local key, p = Config.Kinds[lab.kind].truck and 'truck' .. lab.id or lab.place, D.labPos(lab)
+    for _, src in ipairs(to or officers()) do TriggerClientEvent('rsg-drugs:client:tip', src, key, { x = p.x, y = p.y, z = p.z }, seconds) end
 end
 function D.endWarrant(lab)
     if not warrants[lab.id] then return end
     warrants[lab.id] = nil
-    if not find(lab.place) then mark(lab.place, nil) end
+    if Config.Kinds[lab.kind].truck or not find(lab.place) then mark(lab, nil) end
 end
 
 -- Called with 100 heat. With too few officers nothing happens, and the next work in the lab tries again.
@@ -64,7 +66,7 @@ function D.tip(lab, force)
     lab.heat, lab.heat_at = Config.Heat.after + 0.0, os.time()
     warrants[lab.id] = { till = os.time() + C.minutes * 60 }
     for _, src in ipairs(list) do D.notify(src, 'tip', 'warn', Config.Labs[lab.place].name, C.minutes) end
-    mark(lab.place, C.minutes * 60, list)
+    mark(lab, C.minutes * 60, list)
     D.tell(lab, 'tipped', 'error')
     D.log(Config.LogRaids, 'tip', nil, 'Police tipped off about a drug lab', 'info', lab, { { name = 'Owner', value = lab.name } })
 end
@@ -82,23 +84,34 @@ local function finished(src, what, seconds)
     return labs[a.lab]
 end
 
--- Police and medics at the door. An open door is walked through; a closed one has to be forced first.
-D.on('raid', function(src, place)
+-- Police and medics at the door, or behind an acid truck (number of its lab). An open door is walked through; a closed one has to be forced first.
+D.on('raid', function(src, place, truck)
     local cid, err = D.who(src)
     if not cid then return fail(err) end
     local police = D.officer(src)
     if not police and not D.helper(src) then return fail('err_police') end
-    if not D.int(place, 1, #Config.Labs) or not D.atDoor(src, place) then return fail('err_far') end
-    local lab, w = find(place, not police)
+    local lab, w
+    if truck then
+        lab = D.int(truck, 1, 1 << 40) and labs[truck]
+        if not lab or not D.atTruck(src, lab) then return fail('err_far') end
+        local left, found = D.warrantLeft(lab)
+        if not left or not (police or found.open) then return fail('err_warrant') end
+        w = found
+    else
+        if not D.int(place, 1, #Config.Labs) or not D.atDoor(src, place) then return fail('err_far') end
+        lab, w = find(place, not police)
+    end
     if not lab then return fail('err_warrant') end
     if w.open then return D.enter(src, lab, true) end
+    if D.truckBusy(lab) then return fail('err_truck_moving') end
     return begin(src, 'breach', lab, C.breach)
 end)
 
 D.on('raidDone', function(src)
     local lab = finished(src, 'breach', C.breach)
     if not lab or not D.who(src) or not D.officer(src) then return fail('err_generic') end
-    if not D.atDoor(src, lab.place) then return fail('err_far') end
+    if not D.atLab(src, lab) then return fail('err_far') end
+    if D.truckBusy(lab) then return fail('err_truck_moving') end
     local left, w = D.warrantLeft(lab)
     if not left then return fail('err_warrant') end
     if not w.open then
@@ -130,7 +143,7 @@ D.on('seizeDone', function(src)
     local now, w = raider(src)
     if not lab or now ~= lab then return fail(now and 'err_generic' or w) end
     w.cleared, w.till = true, os.time() + 5 * 60 -- time to walk out, and for a medic to come in
-    local beds, bags = D.crops[lab.kind].empty(lab)
+    local beds, goods = D.crops[lab.kind].empty(lab)
     local supplies = lab.supplies
     lab.supplies, lab.order_qty, lab.order_at, lab.heat, lab.heat_at = 0, 0, 0, 0.0, os.time()
     if D.srcOf[lab.cid] then D.notify(D.srcOf[lab.cid], 'raided', 'error', Config.Labs[lab.place].name)
@@ -139,16 +152,16 @@ D.on('seizeDone', function(src)
     D.sync(lab)
     local sum = math.floor(Economy.Price('fare', C.pay + C.perBed * beds))
     if sum > 0 and not core:AddMoney(src, C.payTo, sum, 'job:police') then sum = 0 end
-    for _, other in ipairs(D.people(lab)) do if D.inside[other].officer then D.notify(other, 'cleared', 'success', beds, bags) end end
+    for _, other in ipairs(D.people(lab)) do if D.inside[other].officer then D.notify(other, 'cleared', 'success', beds, goods) end end
     if sum > 0 then D.notify(src, 'raid_paid', 'success', sum) end
     D.log(Config.LogRaids, 'cleared', src, 'Drug lab cleared by the police', 'warn', lab, { { name = 'Owner', value = lab.name }, { name = 'Beds', value = tostring(beds) },
-        { name = 'Bags', value = tostring(bags) }, { name = 'Supplies', value = tostring(supplies) }, { name = 'Paid', value = '$' .. sum } })
+        { name = 'Goods', value = tostring(goods) }, { name = 'Supplies', value = tostring(supplies) }, { name = 'Paid', value = '$' .. sum } })
     return { ok = true }
 end)
 
 function D.dropRaid(src) acting[src] = nil end
 
----------------------------------------------------------------- staff: /druglab [1-4 | grow | supplies | heat | check]
+---------------------------------------------------------------- staff: /druglab [number of a place | grow | supplies | heat | check]
 if Config.TestCommand then
     RegisterCommand(Config.TestCommand, function(src, args)
         if src == 0 then return print('Use this command in game.') end
@@ -159,7 +172,14 @@ if Config.TestCommand then
             return D.notify(src, 'waypoint', 'success', Config.Labs[place].name)
         end
         local at, cid, lab = D.inside[src], core:GetCitizenId(src), nil
-        if at then lab = labs[at.lab] else for _, l in pairs(labs) do if l.cid == cid then lab = l break end end end
+        if at then lab = labs[at.lab]
+        else -- the nearest one they own
+            local pos, gap = D.posOf(src), nil
+            for _, l in pairs(labs) do
+                local d = l.cid == cid and pos and #(pos - D.labPos(l))
+                if d and (not gap or d < gap) then lab, gap = l, d end
+            end
+        end
         if what == 'check' then return TriggerClientEvent('rsg-drugs:client:check', src) end
         if what ~= 'grow' and what ~= 'supplies' and what ~= 'heat' then return D.notify(src, 'usage', 'info', Config.TestCommand, #Config.Labs) end
         if not lab then return D.notify(src, 'err_no_lab', 'error') end

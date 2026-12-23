@@ -1,12 +1,12 @@
 -- The labs: who owns them, who may do what, and telling the clients. Everything is loaded at the start and kept in memory, so a
--- decision never waits for the database. The other server files use the table D. What grows in a lab is in a file for each kind (weed.lua).
+-- decision never waits for the database. The other server files use the table D. What grows in a lab follows from crops.lua.
 D = {
     core = exports['rsg-core'],
     ready = false,
     labs = {},     -- [id] = row, with keys = { [citizenid] = name }
     srcOf = {},    -- [citizenid] = src; cleared on logout because server IDs are reused
     inside = {},   -- [src] = { lab, at, officer }
-    crops = {},    -- [kind] = what a kind can do, see weed.lua
+    crops = {},    -- [kind] = what a kind can do, see crops.lua
 }
 local core, labs = D.core, D.labs
 local busy = {}
@@ -188,6 +188,7 @@ function D.sendMine(src)
         if kind then mine[#mine + 1] = { place = lab.place, kind = kind } end
     end
     TriggerClientEvent('rsg-drugs:client:mine', src, mine)
+    D.sendTrucks(src)
 end
 
 local function arrived(src)
@@ -238,19 +239,22 @@ local function tick(lab, now)
     D.sync(lab)
 end
 
-local function ensureItem()
-    local inv, tries, W = exports['rsg-inventory'], 0, Config.Weed
+local function ensureItems()
+    local inv, tries = exports['rsg-inventory'], 0
     while (GetResourceState('rsg-inventory') ~= 'started' or not next(inv:Items() or {})) and tries < 100 do Wait(200) tries = tries + 1 end
-    if MySQL.scalar.await('SELECT name FROM rsg_items WHERE name = ?', { W.Item }) or inv:Items(W.Item) then return end
-    local added, err = inv:AddItemDefinition(W.Item, W.ItemData)
-    if not added then print(('^1[rsg-drugs] item %s was not added: %s^0'):format(W.Item, tostring(err))) end
+    for _, W in pairs(Config.Crops) do
+        if not MySQL.scalar.await('SELECT name FROM rsg_items WHERE name = ?', { W.Item }) and not inv:Items(W.Item) then
+            local added, err = inv:AddItemDefinition(W.Item, W.ItemData)
+            if not added then print(('^1[rsg-drugs] item %s was not added: %s^0'):format(W.Item, tostring(err))) end
+        end
+    end
 end
 
 MySQL.ready(function()
     if not D.guard(load) then return end
     D.ready = true
     for _, id in ipairs(GetPlayers()) do arrived(tonumber(id)) end
-    CreateThread(function() D.guard(ensureItem) end)
+    CreateThread(function() D.guard(ensureItems) end)
     while true do
         local now = os.time()
         for _, lab in pairs(labs) do D.guard(tick, lab, now) end

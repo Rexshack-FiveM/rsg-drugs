@@ -1,12 +1,40 @@
 -- Inside a lab: the room, the plants, the work and the way out. Nothing here is networked: everybody builds the room from what the server says.
-local objects, worker, built, last, got = {}, nil, nil, nil, 0
+local objects, worker, built, last, got = {}, nil, nil, nil, 0 -- last: where the player comes out
 local LETTERS = { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i' }
 local INSPECT = 'anim@amb@business@weed@weed_inspecting_lo_med_hi@'
+local COOK, GAUGES = 'anim@amb@business@meth@meth_monitoring_cooking@cooking@', 'anim@amb@business@meth@meth_monitoring_cooking@monitoring@'
+local WEIGH = 'anim@amb@business@meth@meth_smash_weight_check@'
+local CUT, PRESS = 'anim@amb@business@coc@coc_unpack_cut_left@', 'anim@amb@business@coc@coc_packing_hi@'
+local ACID = 'anim@scripted@npc@freemode@ig1_cook_lab@'
 local ANIMS = {
-    plant = { 'amb@world_human_gardener_plant@male@base', 'base' },
-    tend = { INSPECT, 'weed_spraybottle_stand_spraying_01_inspector' },
-    harvest = { INSPECT, 'weed_stand_checkingleaves_idle_01_inspector' },
-    bag = { 'mini@repair', 'fixing_a_ped' },
+    weed = {
+        plant = { 'amb@world_human_gardener_plant@male@base', 'base' },
+        tend = { INSPECT, 'weed_spraybottle_stand_spraying_01_inspector' },
+        harvest = { INSPECT, 'weed_stand_checkingleaves_idle_01_inspector' },
+        bag = { 'mini@repair', 'fixing_a_ped' },
+        worker = { 'anim@amb@business@weed@weed_inspecting_high_dry@', 'weed_inspecting_high_idle_01_inspector', model = 'a_m_y_hippy_01' },
+    },
+    meth = {
+        plant = { COOK, 'chemical_pour_short_cooker' },
+        tend = { GAUGES, 'check_guages_monitor' },
+        harvest = { COOK, 'look_around_v2_cooker' },
+        bag = { WEIGH, 'break_weigh_char01' },
+        worker = { GAUGES, 'base_idle_guage_monitor', model = 'mp_m_meth_01' },
+    },
+    coke = {
+        plant = { CUT, 'coke_cut_v1_coccutter' },
+        tend = { CUT, 'coke_cut_coccutter' },
+        harvest = { CUT, 'coke_cut_v5_coccutter' },
+        bag = { PRESS, 'full_cycle_v1_pressoperator' },
+        worker = { PRESS, 'base_pressoperator', model = 'mp_m_cocaine_01' },
+    },
+    acid = {
+        plant = { ACID .. 'flask_rack@', 'idle_01' },
+        tend = { ACID .. 'condensors@', 'idle_01' },
+        harvest = { ACID .. 'acid_sheets@', 'idle_01' },
+        bag = { ACID .. 'acid_sheets@', 'idle_02' },
+        worker = { ACID .. 'condensors@', 'base', model = 'a_m_y_hippy_01' },
+    },
     breach = { 'missheistfbi3b_ig7', 'lift_fibagent_loop' },
     seize = { 'mini@repair', 'fixing_a_ped' },
 }
@@ -37,10 +65,6 @@ local function put(x, y, z, heading, interior)
     end
     FreezeEntityPosition(ped, false)
 end
-local function toDoor(place)
-    local d = Config.Labs[place].door
-    put(d.x, d.y, d.z + 1.0, GetEntityHeading(PlayerPedId()), false)
-end
 
 ---------------------------------------------------------------- the look of the room
 local function set(id, name, on)
@@ -49,11 +73,9 @@ local function set(id, name, on)
     return true
 end
 
-local function look(s)
-    local centre = roomOf(s.kind).centre
-    local id, changed = GetInteriorAtCoords(centre.x, centre.y, centre.z), false
-    if id == 0 then return end
-    local function apply(name, on) if set(id, name, on) then changed = true end end
+-- Which of the game's own things are in the room, for each kind. apply(name, on).
+local LOOKS = {}
+function LOOKS.weed(s, apply)
     apply('weed_standard_equip', s.equipment == 0)
     apply('weed_upgrade_equip', s.equipment > 0)
     apply('weed_low_security', s.security == 0)
@@ -69,6 +91,47 @@ local function look(s)
         apply(('light_growth%s_stage23_standard'):format(l), s.equipment == 0)
         apply(('light_growth%s_stage23_upgrade'):format(l), s.equipment > 0)
     end
+end
+function LOOKS.meth(s, apply)
+    apply('meth_lab_empty', false)
+    apply('meth_lab_setup', true)
+    apply('meth_lab_basic', s.equipment == 0)
+    apply('meth_lab_upgrade', s.equipment > 0)
+    apply('meth_lab_security_high', s.security > 0)
+    apply('meth_lab_production', s.crop.drying + s.crop.dry > 0)
+end
+function LOOKS.coke(s, apply)
+    local better, running = s.equipment > 0, 0
+    for _, bed in ipairs(s.crop.beds) do if bed.stage > 0 then running = running + 1 end end
+    apply('set_up', true)
+    apply('equipment_basic', not better)
+    apply('equipment_upgrade', better)
+    apply('coke_press_basic', not better)
+    apply('coke_press_upgrade', better)
+    apply('table_equipment', not better)
+    apply('table_equipment_upgrade', better)
+    apply('production_basic', not better and s.crop.drying + s.crop.dry > 0)
+    apply('production_upgrade', better and s.crop.drying + s.crop.dry > 0)
+    apply('security_low', s.security == 0)
+    apply('security_high', s.security > 0)
+    -- Cocaine on the tables: as much as is being worked on, because it is not known which table each of these is.
+    for i = 1, 3 do apply('coke_cut_0' .. i, running >= i) end
+    for i = 4, 5 do apply('coke_cut_0' .. i, better and running >= i - 1) end
+end
+function LOOKS.acid(s, apply) -- the shelves fill up in five steps, like in the game
+    local goods, stock = (s.crop.drying + s.crop.dry) / (#s.crop.beds * Config.Crops.acid.Yield), s.supplies / Config.Kinds.acid.supplies
+    for i = 1, 5 do
+        apply('set_product_0' .. i, goods > (i - 1) / 5)
+        apply('set_supplies_0' .. i, stock > (i - 1) / 5)
+    end
+    apply('set_equipment_upgrade', s.equipment > 0)
+end
+
+local function look(s)
+    local centre = roomOf(s.kind).centre
+    local id, changed = GetInteriorAtCoords(centre.x, centre.y, centre.z), false
+    if id == 0 then return end
+    LOOKS[s.kind](s, function(name, on) if set(id, name, on) then changed = true end end)
     if changed then RefreshInterior(id) end
 end
 
@@ -78,8 +141,8 @@ local function clearBed(i)
 end
 
 local function drawBed(s, i, stage)
-    if objects[i] and objects[i].stage == stage then return end
     local room = roomOf(s.kind)
+    if not room.plants or objects[i] and objects[i].stage == stage then return end
     local list = {}
     local model = stage > 0 and C.model(room.plants[stage]) or nil
     if C.scene ~= s then return end -- left, or a newer picture is being drawn
@@ -107,8 +170,8 @@ end
 local function drawWorker(s)
     if s.staff == 0 then return removeWorker() end
     if worker and DoesEntityExist(worker) then return end
-    local w, dict = roomOf(s.kind).worker, 'anim@amb@business@weed@weed_inspecting_high_dry@'
-    local model = C.model('a_m_y_hippy_01')
+    local w, a = roomOf(s.kind).worker, ANIMS[s.kind].worker
+    local model = C.model(a.model)
     if not model or C.scene ~= s then return end
     worker = CreatePed(4, model, w.x, w.y, w.z, w.w, false, false)
     SetModelAsNoLongerNeeded(model)
@@ -116,7 +179,8 @@ local function drawWorker(s)
     SetEntityInvincible(worker, true)
     SetBlockingOfNonTemporaryEvents(worker, true)
     FreezeEntityPosition(worker, true)
-    if C.dict(dict) then TaskPlayAnim(worker, dict, 'weed_inspecting_high_idle_01_inspector', 4.0, -4.0, -1, 1, 0.0, false, false, false) end
+    if roomOf(s.kind).ghost then SetEntityCollision(worker, false, false) end
+    if C.dict(a[1]) and worker then TaskPlayAnim(worker, a[1], a[2], 4.0, -4.0, -1, 1, 0.0, false, false, false) end
 end
 
 local function draw(s)
@@ -127,16 +191,18 @@ end
 
 ---------------------------------------------------------------- work
 -- Plays the work until it is done. False when the player walked off, was hit or died.
-local function act(kind, seconds, face)
-    local ped, a, at = PlayerPedId(), ANIMS[kind], GetEntityCoords(PlayerPedId())
+-- crop: the kind of lab, for work on the goods.
+local function act(kind, seconds, face, crop)
+    local ped, a, at = PlayerPedId(), crop and ANIMS[crop][kind] or ANIMS[kind], GetEntityCoords(PlayerPedId())
     if face then
         TaskTurnPedToFaceCoord(ped, face.x, face.y, face.z, 700)
         Wait(700)
     end
     local loaded = C.dict(a[1])
     local till, playAt = GetGameTimer() + seconds * 1000, 0
-    C.hud('work', { title = L('work_' .. kind), text = L('work_stop'), seconds = seconds })
-    local ok = true
+    C.hud('work', { title = L(crop and crop ~= 'weed' and ('target_%s_%s'):format(kind, crop) or 'work_' .. kind), text = L('work_stop'), seconds = seconds })
+    local ok, hold = true, crop ~= nil and crop ~= 'weed' -- these animations of the game move whoever plays them, so the player is held in place
+    if hold then FreezeEntityPosition(ped, true) end
     while GetGameTimer() < till do
         Wait(0)
         DisableControlAction(0, 24, true) -- attack
@@ -146,8 +212,10 @@ local function act(kind, seconds, face)
             playAt = GetGameTimer() + 1000
         end
         if IsControlJustPressed(0, 73) or IsEntityDead(ped) or IsPedRagdoll(ped) or #(GetEntityCoords(ped) - at) > 1.5 then ok = false break end -- 73: X
+        if crop and not C.scene then ok = false break end -- sent out
     end
     C.hud('work', nil)
+    if hold and not C.moving then FreezeEntityPosition(ped, false) end
     StopAnimTask(ped, a[1], a[2], 3.0)
     if loaded then RemoveAnimDict(a[1]) end
     return ok
@@ -163,21 +231,22 @@ end
 
 local function work(kind, bed, face)
     guarded(function()
-        local res = C.request('workStart', kind, bed)
-        if not res then return end
+        local res, crop = C.request('workStart', kind, bed), C.scene and C.scene.kind
+        if not res or not crop then return end
         local started = GetGameTimer()
-        if not act(kind, res.seconds, face) then return C.notify('work_stopped', 'warn') end
+        if not act(kind, res.seconds, face, crop) then return C.notify('work_stopped', 'warn') end
         -- Turning round took a moment, so the server never thinks it went too fast.
         while GetGameTimer() - started < res.seconds * 1000 do Wait(0) end
         C.request('workDone')
     end)
 end
 
-function C.breach(place)
+-- truck: the lab whose acid truck the officer stands behind, or nil.
+function C.breach(place, truck)
     guarded(function()
-        local res = C.request('raid', place)
+        local res = C.request('raid', place or false, truck or false)
         if not res or not res.seconds then return end -- the door was open already
-        if not act('breach', res.seconds, Config.Labs[place].door) then return C.notify('work_stopped', 'warn') end
+        if not act('breach', res.seconds, place and Config.Labs[place].door or nil) then return C.notify('work_stopped', 'warn') end
         C.request('raidDone')
     end)
 end
@@ -198,29 +267,34 @@ local function need(i)
     local s = C.scene
     local bed = s and not C.officer and s.crop.beds[i]
     if not bed then return end
-    if bed.stage == 0 then return s.supplies > 0 and 'plant' or nil end
+    if bed.stage == 0 then return s.supplies >= Config.Crops[s.kind].Supplies and 'plant' or nil end
     if left(bed) > 0 then return end
-    return bed.stage == 3 and 'harvest' or 'tend'
+    return bed.stage == Config.Crops[s.kind].Stages and 'harvest' or 'tend'
 end
 
 local ICONS = { plant = 'fa-solid fa-seedling', tend = 'fa-solid fa-droplet', harvest = 'fa-solid fa-scissors' }
+local LAB_ICONS = { plant = 'fa-solid fa-flask', tend = 'fa-solid fa-gauge', harvest = 'fa-solid fa-check' }
+-- The name of a text for this kind of lab. Weed has its own; the others share `_lab`, or have one each for the work.
+local function own(key, kind) return kind == 'weed' and key or key .. '_lab' end
+local function named(key, kind) return kind == 'weed' and key or key .. '_' .. kind end
 local function addSpots(s)
     local room, z = roomOf(s.kind), vector3(0.0, 0.0, 1.0)
+    local icons, small = s.kind == 'weed' and ICONS or LAB_ICONS, room.radius
     for i, at in ipairs(room.beds) do
         local options = {}
         for n, kind in ipairs({ 'plant', 'tend', 'harvest' }) do
-            options[n] = { name = kind .. i, label = 'target_' .. kind, prompt = 'prompt_' .. kind, icon = ICONS[kind], can = function() return need(i) == kind end,
+            options[n] = { name = kind .. i, label = named('target_' .. kind, s.kind), prompt = named('prompt_' .. kind, s.kind), icon = icons[kind], can = function() return need(i) == kind end,
                 act = function() work(kind, i, at) end }
         end
-        C.addSpot('bed' .. i, { pos = at + z, radius = 1.1, dist = Config.Reach + 0.6, options = options })
+        C.addSpot('bed' .. i, { pos = at + z, radius = small or 1.1, dist = Config.Reach + 0.6, options = options })
     end
-    C.addSpot('table', { pos = room.table + z, radius = 1.2, dist = Config.Reach, options = {
-        { name = 'bag', label = 'target_bag', prompt = 'prompt_bag', icon = 'fa-solid fa-box', can = function() return C.scene ~= nil and not C.officer and C.scene.crop.dry > 0 end,
+    C.addSpot('table', { pos = room.table + z, radius = small or 1.2, dist = Config.Reach, options = {
+        { name = 'bag', label = named('target_bag', s.kind), prompt = named('prompt_bag', s.kind), icon = 'fa-solid fa-box', can = function() return C.scene ~= nil and not C.officer and C.scene.crop.dry > 0 end,
             act = function() work('bag', nil, room.table) end } } })
-    C.addSpot('desk', { pos = room.desk + z, radius = 0.9, dist = Config.Reach, options = {
-        { name = 'desk', label = 'target_desk', prompt = 'prompt_desk', icon = 'fa-solid fa-laptop', can = function() return C.scene ~= nil and not C.officer end, act = function() C.openPage() end },
+    C.addSpot('desk', { pos = room.desk + z, radius = small or 0.9, dist = Config.Reach, options = {
+        { name = 'desk', label = room.ghost and 'target_desk_acid' or 'target_desk', prompt = room.ghost and 'prompt_desk_acid' or 'prompt_desk', icon = 'fa-solid fa-laptop', can = function() return C.scene ~= nil and not C.officer end, act = function() C.openPage() end },
         { name = 'seize', label = 'target_seize', prompt = 'prompt_seize', icon = 'fa-solid fa-shield', can = function() return C.officer end, act = seize } } })
-    C.addSpot('exit', { pos = room.exit + z, radius = 1.2, dist = Config.Reach + 0.5, options = {
+    C.addSpot('exit', { pos = room.exit + z, radius = small or 1.2, dist = Config.Reach + 0.5, options = {
         { name = 'exit', label = 'target_exit', prompt = 'prompt_exit', icon = 'fa-solid fa-door-open', can = function() return C.scene ~= nil end, act = function() C.request('leave') end } } })
 end
 
@@ -241,10 +315,10 @@ local function clock(seconds) return ('%d:%02d'):format(seconds // 60, seconds %
 local function bedText(i)
     local s = C.scene
     local bed = s.crop.beds[i]
-    if bed.stage == 0 then return L(s.supplies > 0 and 'bed_empty' or 'bed_no_supplies') end
-    local wait = math.ceil(left(bed))
-    if wait > 0 then return L('bed_growing', bed.stage, clock(wait)) end
-    return L(bed.stage == 3 and 'bed_ready' or s.staff > 0 and 'bed_thirsty_staff' or 'bed_thirsty')
+    local W, wait = Config.Crops[s.kind], math.ceil(left(bed))
+    if bed.stage == 0 then return L(own(s.supplies >= W.Supplies and 'bed_empty' or 'bed_no_supplies', s.kind)) end
+    if wait > 0 then return L(own('bed_growing', s.kind), bed.stage, W.Stages, clock(wait)) end
+    return L(own(bed.stage == W.Stages and 'bed_ready' or s.staff > 0 and 'bed_thirsty_staff' or 'bed_thirsty', s.kind))
 end
 
 local function loop(id)
@@ -257,14 +331,15 @@ local function loop(id)
                 local d = #(pos - at)
                 if d < 3.2 and (not gap or d < gap) then best, gap = i, d end
             end
-            if best and s.crop.beds[best] then
+            local t = #(pos - room.table)
+            if best and s.crop.beds[best] and gap <= t then
                 wait = 0
                 text(room.beds[best] + vector3(0.0, 0.0, 1.7), bedText(best))
-            elseif #(pos - room.table) < 4.0 then
+            elseif t < 4.0 then
                 wait = 0
                 local c = s.crop
                 local dryLeft = c.dryLeft and math.max(0, math.ceil(c.dryLeft - (GetGameTimer() - got) / 1000)) or 0
-                text(room.table + vector3(0.0, 0.0, 1.4), c.drying > 0 and L('table_drying', c.dry, c.drying, clock(dryLeft)) or L('table_dry', c.dry))
+                text(room.table + vector3(0.0, 0.0, 1.4), c.drying > 0 and L(own('table_drying', s.kind), c.dry, c.drying, clock(dryLeft)) or L(own('table_dry', s.kind), c.dry))
             end
             local e = room.exit
             if #(pos - e) < 10.0 then
@@ -290,13 +365,13 @@ local function reset()
     removeAll()
 end
 
-RegisterNetEvent('rsg-drugs:client:enter', function(s, officer)
+RegisterNetEvent('rsg-drugs:client:enter', function(s, officer, out) -- out: where the player stands outside
     C.closePage()
     C.moving = true
-    C.scene, C.officer, got, last = s, officer, GetGameTimer(), s.place
+    C.scene, C.officer, got, last = s, officer, GetGameTimer(), out
     local room = roomOf(s.kind)
     fade(true)
-    if not IsIplActive(room.ipl) then RequestIpl(room.ipl) end -- rsg-ipl loads it already
+    if room.ipl and not IsIplActive(room.ipl) then RequestIpl(room.ipl) end -- rsg-ipl loads it already
     put(room.entry.x, room.entry.y, room.entry.z, room.entry.w, true)
     C.moving = false
     if not C.scene then return fade(false) end -- sent out again meanwhile
@@ -313,12 +388,12 @@ RegisterNetEvent('rsg-drugs:client:scene', function(s)
     if built then draw(s) end
 end)
 
-RegisterNetEvent('rsg-drugs:client:leave', function(place)
+RegisterNetEvent('rsg-drugs:client:leave', function(out)
     C.closePage()
     reset()
     C.moving = true
     fade(true)
-    toDoor(place or last)
+    put(out.x, out.y, out.z, GetEntityHeading(PlayerPedId()), false)
     C.moving = false
     fade(false)
 end)
@@ -327,10 +402,13 @@ RegisterNetEvent('rsg-drugs:client:gone', function() -- somewhere else already
     reset()
 end)
 
--- Staff: /druglab check. What the game says about the plants, in the F8 console.
+-- Staff: /druglab check. Where the player is and what the game says about the plants, in the F8 console.
 RegisterNetEvent('rsg-drugs:client:check', function()
     if not built then return end
+    local me = GetEntityCoords(PlayerPedId())
+    print(('[rsg-drugs] %s, player at %.2f, %.2f, %.2f, heading %.1f'):format(built, me.x, me.y, me.z, GetEntityHeading(PlayerPedId())))
     print(('[rsg-drugs] player: interior %s room %s'):format(GetInteriorFromEntity(PlayerPedId()), GetRoomKeyFromEntity(PlayerPedId())))
+    if not roomOf(built).plants then return end
     for i in ipairs(roomOf(built).beds) do
         local bed = objects[i] or { stage = 'not drawn', list = {} }
         print(('[rsg-drugs] bed %d: stage %s, %d plants'):format(i, bed.stage, #bed.list))
@@ -350,9 +428,9 @@ AddEventHandler('onResourceStop', function(res)
     local was = C.scene ~= nil or C.moving
     reset()
     if was and last then
-        local d, ped = Config.Labs[last].door, PlayerPedId()
+        local ped = PlayerPedId()
         FreezeEntityPosition(ped, false)
-        SetEntityCoordsNoOffset(ped, d.x, d.y, d.z + 1.0, false, false, false)
+        SetEntityCoordsNoOffset(ped, last.x, last.y, last.z, false, false, false)
         DoScreenFadeIn(0)
     end
 end)

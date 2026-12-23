@@ -109,14 +109,15 @@ RegisterNetEvent('rsg-drugs:client:mine', function(list)
     end
 end)
 
--- For the police: a lab they may raid. seconds nil: not any more.
-RegisterNetEvent('rsg-drugs:client:tip', function(place, seconds)
-    drop(tips, place)
-    if not seconds or not Config.Raid.blip or not Config.Labs[place] then return end
-    local b = blip(Config.Labs[place].door, Config.Raid.blip, L('blip_tip'), false)
-    tips[place] = b
-    SetTimeout(seconds * 1000, function() if tips[place] == b then drop(tips, place) end end)
+-- For the police: a lab they may raid. key: which mark. seconds nil: not any more.
+RegisterNetEvent('rsg-drugs:client:tip', function(key, at, seconds)
+    drop(tips, key)
+    if not seconds or not Config.Raid.blip then return end
+    local b = blip(at, Config.Raid.blip, L('blip_tip'), false)
+    tips[key] = b
+    SetTimeout(seconds * 1000, function() if tips[key] == b then drop(tips, key) end end)
 end)
+C.blip, C.dropBlip = blip, drop
 
 RegisterNetEvent('rsg-drugs:client:waypoint', function(place)
     local d = Config.Labs[place] and Config.Labs[place].door

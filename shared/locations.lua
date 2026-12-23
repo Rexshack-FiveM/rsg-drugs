@@ -1,9 +1,19 @@
--- The labs. The outside places and names come from the game's own script (appbikerbusiness.c). x, y, z of the ground at the door.
+-- The labs. The outside places and names come from the game's own scripts (appbikerbusiness.c; the Freakshop from am_mp_smpl_interior_ext.c).
+-- x, y, z of the ground at the door. A lab is stored with the number of its place: only add new ones at the end.
 Config.Labs = {
     { kind = 'weed', name = 'Mount Chiliad Weed Farm', door = vector3(405.22, 6493.18, 27.08) },
     { kind = 'weed', name = 'Downtown Vinewood Weed Farm', door = vector3(114.67, 164.47, 103.47) },
     { kind = 'weed', name = 'San Chianski Weed Farm', door = vector3(2878.76, 4459.61, 47.35) },
     { kind = 'weed', name = 'Elysian Island Weed Farm', door = vector3(140.29, -2477.95, 4.94) },
+    { kind = 'meth', name = 'Paleto Bay Meth Lab', door = vector3(46.57, 6299.00, 30.20) },
+    { kind = 'meth', name = 'El Burro Heights Meth Lab', door = vector3(1453.14, -1686.12, 64.96) },
+    { kind = 'meth', name = 'Senora Desert Meth Lab', door = vector3(208.06, 2456.77, 54.83) },
+    { kind = 'meth', name = 'Terminal Meth Lab', door = vector3(1189.59, -3098.62, 4.73) },
+    { kind = 'coke', name = 'Paleto Bay Cocaine Lockup', door = vector3(58.64, 6469.08, 30.31) },
+    { kind = 'coke', name = 'Morningwood Cocaine Lockup', door = vector3(-1464.77, -390.15, 37.30) },
+    { kind = 'coke', name = 'Zancudo River Cocaine Lockup', door = vector3(376.97, 3590.41, 32.22) },
+    { kind = 'coke', name = 'Elysian Island Cocaine Lockup', door = vector3(-256.84, -2586.22, 4.91) },
+    { kind = 'acid', name = 'Freakshop Acid Lab', door = vector3(597.30, -407.59, 25.03), truck = vector4(604.46, -429.27, 23.74, 264.6) }, -- truck: where it is brought out
 }
 
 -- The rooms. All players share the room of a kind, each lab in its own world (routing bucket). rsg-ipl loads it.
@@ -26,6 +36,40 @@ Config.Interiors = {
         -- One model for each stage. Pots stand this far from the centre of the bed.
         plants = { 'bkr_prop_weed_01_small_01b', 'bkr_prop_weed_med_01b', 'bkr_prop_weed_lrg_01b' },
         spread = 0.45,
+    },
+    -- In the other rooms the game's own equipment is used. beds: where the work is done. radius: how big those places are (default 1.1).
+    meth = {
+        ipl = 'bkr_biker_interior_placement_interior_2_biker_dlc_int_ware01_milo',
+        centre = vector3(1009.5, -3196.6, -38.5),
+        entry = vector4(997.4, -3200.6, -36.39, 270.0),
+        exit = vector3(996.51, -3201.35, -37.40),
+        desk = vector3(1001.94, -3194.26, -39.99),
+        table = vector3(1010.66, -3198.45, -39.99),
+        worker = vector4(1007.73, -3195.44, -39.0, 0.0),
+        beds = { vector3(1008.73, -3196.65, -39.99), vector3(1011.63, -3196.62, -39.99) }, -- the cooking tanks
+        radius = 0.9,
+    },
+    coke = {
+        ipl = 'bkr_biker_interior_placement_interior_4_biker_dlc_int_ware03_milo',
+        centre = vector3(1093.6, -3196.6, -38.5),
+        entry = vector4(1088.7, -3188.6, -38.99, 180.0),
+        exit = vector3(1088.67, -3187.5, -39.99),
+        desk = vector3(1086.62, -3194.34, -39.99),
+        table = vector3(1102.09, -3198.65, -39.99), -- the press
+        worker = vector4(1095.82, -3199.84, -39.0, 6.0),
+        beds = { vector3(1088.87, -3195.23, -39.99), vector3(1091.19, -3195.23, -39.99), vector3(1094.80, -3196.24, -39.99), vector3(1096.98, -3196.23, -39.99) }, -- the cutting tables
+        radius = 0.9,
+    },
+    acid = { -- the back of the truck; the game has this room loaded already
+        centre = vector3(485.0, -2625.0, -50.0),
+        entry = vector4(484.69, -2625.36, -48.66, 270.0),
+        exit = vector3(482.43, -2624.0, -49.66),
+        desk = vector3(481.06, -2625.99, -49.66),   -- the shelf with supplies
+        table = vector3(481.03, -2623.97, -49.66),  -- the shelf with goods
+        worker = vector4(489.0, -2624.4, -48.66, 90.0),
+        beds = { vector3(486.22, -2623.93, -49.66), vector3(484.6, -2625.76, -49.66), vector3(488.0, -2626.0, -49.66) },
+        radius = 0.6,
+        ghost = true, -- the worker does not block the narrow room
     },
 }
 

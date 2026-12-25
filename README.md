@@ -74,6 +74,12 @@ See DOCS.md for details.
 Uses the shared webhook system of rsg-core, channel `drugs`. Set `set rsg_webhook_drugs "https://discord.com/api/webhooks/..."` (or the default `set rsg_webhook`) in server.cfg. Nothing is sent until a webhook is set.
 Logged: labs bought, sold and upgraded (`Config.LogOwner`), supplies (`Config.LogSupplies`), packed goods (`Config.LogBags`), the acid truck (`Config.LogTruck`), tips and raids (`Config.LogRaids`) and the staff command (`Config.LogAdmin`).
 
+## 1.1.2: gangs
+Every emptied bed, tank or table fires the server-only event `rsg-drugs:server:harvested (src, door, share)`: who did it, the coordinates of the lab's door, and this bed as a part of the whole lab (1 divided by the number of beds). rsg-gangs uses it to give a gang influence in the zone of the lab.
+
+## 1.1.3: raids and gangs
+When officers force the door of a lab, the server-only event `rsg-drugs:server:raided (src, owner)` fires: the officer, and the citizen id of the lab's owner. rsg-gangs uses it to give the police a warrant for the hideout of the owner's gang.
+
 ## Support
 - https://buymeacoffee.com/rexshack
 - https://rexshack.tebex.store

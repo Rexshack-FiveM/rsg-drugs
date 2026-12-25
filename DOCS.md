@@ -104,5 +104,11 @@ New: meth labs, cocaine lockups and the acid truck. `Config.Weed` became `Config
 Uses the shared webhook system of rsg-core, channel `drugs`. Set `set rsg_webhook_drugs "https://discord.com/api/webhooks/..."` (or the default `set rsg_webhook`) in server.cfg. Nothing is sent until a webhook is set.
 Events: `bought`, `sold`, `upgrade` (`Config.LogOwner`), `order`, `run` (`LogSupplies`), `bagged` (`LogBags`), `truck_out`, `truck_in`, `truck_lost` (`LogTruck`), `tip`, `raid`, `cleared` (`LogRaids`), `admin` (`LogAdmin`). Use `/webhooktest drugs` to check it.
 
+## 1.1.2: gangs
+Every emptied bed, tank or table fires the server-only event `rsg-drugs:server:harvested (src, door, share)`: who did it, the coordinates of the lab's door, and this bed as a part of the whole lab (1 divided by the number of beds). rsg-gangs uses it to give a gang influence in the zone of the lab.
+
+## 1.1.3: raids and gangs
+When officers force the door of a lab, the server-only event `rsg-drugs:server:raided (src, owner)` fires: the officer, and the citizen id of the lab's owner. rsg-gangs uses it to give the police a warrant for the hideout of the owner's gang.
+
 ## Support
 https://buymeacoffee.com/rexshack · https://rexshack.tebex.store

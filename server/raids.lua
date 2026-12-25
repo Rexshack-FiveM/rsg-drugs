@@ -117,6 +117,7 @@ D.on('raidDone', function(src)
     if not w.open then
         w.open, w.till = true, math.max(w.till, os.time() + 15 * 60) -- enough time to clear the room
         D.tell(lab, 'raid_started', 'error')
+        TriggerEvent('rsg-drugs:server:raided', src, lab.cid) -- for rsg-gangs
         D.log(Config.LogRaids, 'raid', src, 'Drug lab raided', 'warn', lab, { { name = 'Owner', value = lab.name } })
     end
     return D.enter(src, lab, true)

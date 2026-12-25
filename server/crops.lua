@@ -104,6 +104,7 @@ local function make(kind, W)
                 lab.data.beds[i] = { stage = 0, at = 0 }
                 lab.data.drying[#lab.data.drying + 1] = { n = n, at = os.time() + dryTime(lab) }
                 D.addHeat(lab, W.Heat.harvest)
+                TriggerEvent('rsg-drugs:server:harvested', src, Config.Labs[lab.place].door, 1 / #ROOM.beds) -- for rsg-gangs
                 if rep then
                     rounds[cid] = (rounds[cid] or 0) + 1
                     if rounds[cid] >= #ROOM.beds then rounds[cid] = nil D.reputation(src, rep.tracks) end

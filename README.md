@@ -80,6 +80,9 @@ Every emptied bed, tank or table fires the server-only event `rsg-drugs:server:h
 ## 1.1.3: raids and gangs
 When officers force the door of a lab, the server-only event `rsg-drugs:server:raided (src, owner)` fires: the officer, and the citizen id of the lab's owner. rsg-gangs uses it to give the police a warrant for the hideout of the owner's gang.
 
+## 1.1.4: fixes
+The money of a sold lab or a refund is no longer lost when the owner leaves the server at that moment. Needs rsg-core 2.24.0.
+
 ## Support
 - https://buymeacoffee.com/rexshack
 - https://rexshack.tebex.store

@@ -114,7 +114,7 @@ D.on('buy', function(src, place, shown)
     local ok, id = pcall(MySQL.insert.await, 'INSERT INTO rsg_drugs_labs (place, kind, citizenid, name, price, data) VALUES (?, ?, ?, ?, ?, ?)', { place, kind, cid, name, price, json.encode(data) })
     buying[key] = nil
     if not ok or not id or id == 0 then
-        if core:GetCitizenId(src) == cid then core:AddMoney(src, 'bank', price, 'refund:druglab') end
+        core:PayCharacter(cid, 'bank', price, 'refund:druglab')
         return fail('err_generic')
     end
     labs[id] = { id = id, place = place, kind = kind, cid = cid, name = name, price = price, supplies = 0, order_qty = 0, order_at = 0, heat = 0.0, heat_at = os.time(),
@@ -147,7 +147,7 @@ D.on('sell', function(src, id, shown)
     if MySQL.update.await('DELETE FROM rsg_drugs_labs WHERE id = ? AND citizenid = ?', { lab.id, lab.cid }) ~= 1 then return fail('err_generic') end
     local cid = lab.cid
     D.remove(lab)
-    if back > 0 and core:GetCitizenId(src) == cid then core:AddMoney(src, 'bank', back, 'refund:druglab') end
+    if back > 0 then core:PayCharacter(cid, 'bank', back, 'refund:druglab') end
     D.log(Config.LogOwner, 'sold', src, 'Drug lab sold', 'warn', lab, { { name = 'Returned', value = '$' .. back } })
     return { ok = true, msg = 'sold', args = { back }, close = true }
 end)
